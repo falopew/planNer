@@ -6,14 +6,15 @@ remain future milestones. No LLM/AI functionality is included.
 
 ## Current status
 
-Milestone 5 — Conflict Detection: read-only overlap warnings in Today/Day/Week.
+Milestone 6 — Free Gap Detection: expand **Free time** in Today, Day or each
+day of Week. Conflict warnings remain separate.
 Supports ordinary and recurring Fixed Events; Reminders never create conflicts.
 Shared repeating Events and Reminders are expanded
 virtually into Today, Tomorrow, selected Day and Monday–Sunday Week agendas.
 One-time CRUD and confirmed deletion remain available. Existing databases upgrade
 in place without deleting data.
 SQLite initialization, health checks and all foundation behavior remain available.
-Tasks, free-gap/load calculations, scheduling and recommendations
+Tasks, daily load calculations, scheduling and recommendations
 are **not implemented**.
 
 ## Architecture
@@ -93,7 +94,7 @@ start/reminder timestamp. Ties show events first, then reminders, with ID as a
 stable tie-breaker within each type. Reminder entries show a bell, one time and
 “No occupied time”; event cards retain their start/end times. Busy events never
 hide reminders. Conflict warnings are computed separately by the pure conflict engine.
-No occupancy, gap or load calculation is implemented.
+Free gaps use the union of occupied event intervals. Daily load is not calculated.
 
 The literal `src` package follows the requested foundation layout; it is not
 the conventional `src/planlayer` packaging layout. Future algorithms will be
@@ -208,6 +209,17 @@ Times remain local naive; there is no conflict resolution or auto-rescheduling.
 For predictable results use an empty date range or a fresh clone, not deletion
 of your existing database. Existing records can legitimately add more conflicts.
 
+## Free time (Milestone 6)
+
+On an otherwise empty day, add events 10:00–12:00 and 11:00–13:00 and a
+reminder at 15:00. Open Calendar → Day → Free time. Expect 00:00–10:00
+and 13:00–24:00. Add an adjacent 13:00–14:00 event: the second interval
+now starts at 14:00. Check the same day in Week.
+
+The full local day includes nights and past hours, not just working hours.
+24:00 denotes next midnight. These are unoccupied intervals, not suggestions.
+An empty day has one full-day gap; a fully occupied day has none.
+
 ## Installation (Python 3.12+)
 
 From PowerShell on Windows:
@@ -216,7 +228,7 @@ From PowerShell on Windows:
 git clone https://github.com/falopew/planNer.git
 cd planNer
 git fetch origin
-git switch milestone-5-conflict-detection
+git switch milestone-6-free-gaps
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
@@ -340,7 +352,7 @@ Tests use temporary databases and never touch `data/planlayer.db`.
 21. On a backup copy of an M3 database, start the new app twice: existing Events and
     Reminders must remain, with no recurrence until explicitly configured.
 
-Development is on `milestone-5-conflict-detection`; review/test its Pull Request before
+Development is on `milestone-6-free-gaps`; review/test its Pull Request before
 merging into `main`. No future product milestones are part of this change.
 
 Read [AGENTS.md](AGENTS.md) for development rules and

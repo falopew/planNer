@@ -13,7 +13,7 @@ Today/Tomorrow, selected-day and Monday–Sunday week agendas. Milestone 4 adds
 shared Event/Reminder recurrence with virtual occurrences and additive SQLite upgrades.
 A roadmap is
 not authorization to implement it. Complete only the milestone requested.
-Work for Milestone 5 belongs on `milestone-5-conflict-detection`, with a Pull Request
+Work for Milestone 6 belongs on `milestone-6-free-gaps`, with a Pull Request
 against `main`. Do not commit to main or merge the PR automatically.
 Do not introduce LLM/AI functionality, external calendar integrations,
 authentication, background notification infrastructure, or other future scope
@@ -35,7 +35,7 @@ without an explicit request.
 - Milestone 2 adds no dismissal/completion state, notifications, recurrence,
   scheduling, load or gap calculations. Reminders are in-app information only.
 - Use half-open intervals `[start, end)`. Adjacent intervals do not overlap.
-- Events require `end > start`. Milestones 1–5 use local naive datetimes
+- Events require `end > start`. Milestones 1–6 use local naive datetimes
   everywhere, including creation/update timestamps. Reject timezone-aware input.
   Do not add timezone conversion or UTC storage without a later request.
 - Preserve the distinction between fixed-event conflicts and task-block
@@ -85,6 +85,12 @@ without an explicit request.
 - Clip overlap to the requested view. Count each unordered pair once per view,
   including once per week for multi-day overlaps. Preserve deterministic ordering.
 - This milestone excludes free-gap/load calculations, tasks and recommendations.
+
+## Free gaps (Milestone 6)
+
+- Use the same expanded snapshot as conflicts. Clip to each local day, merge
+  adjacent and overlapping events, and return positive gaps in time order.
+- Keep calculations in the pure engine. No writes, load or automatic scheduling.
 
 ## Stack and boundaries
 
