@@ -86,6 +86,12 @@ def test_recurring_conflicts_week_queries_and_no_writes(services: tuple) -> None
         len(week.conflicts) == 5
     )  # Wednesday through Sunday, no starts before anchor.
     assert len(statements) == 4
+    assert week.free_gaps[DAY + timedelta(days=1)] == tomorrow.free_gaps
+    assert [gap.duration for gap in tomorrow.free_gaps] == [
+        timedelta(hours=10),
+        timedelta(hours=11),
+    ]
+    assert week.free_gaps[DAY - timedelta(days=1)][0].duration == timedelta(days=1)
     assert all(s.lstrip().startswith("SELECT") for s in statements)
     assert schedule.list_items() == before
 
@@ -101,6 +107,7 @@ def test_long_pair_counted_once_per_week_and_clipped_per_day(services: tuple) ->
             )
         )
     assert len(schedule.get_week_agenda(DAY).conflicts) == 1
+    assert schedule.get_week_agenda(DAY).free_gaps[DAY] == []
     conflict = schedule.get_day_agenda(DAY).conflicts[0]
     assert conflict.overlap_start == START
     assert conflict.overlap_end == START + timedelta(days=1)
@@ -120,11 +127,13 @@ def test_ui_today_day_week_and_resolution(services: tuple) -> None:
         for item in app.text
     )
     assert "🔔 Medication" in [item.value for item in app.subheader]
+    assert any("13:00 – 24:00" in line.value for line in app.markdown)
     app.radio(key="page").set_value("Calendar").run()
     app.date_input(key="day_date").set_value(DAY + timedelta(days=1)).run()
     assert any("1 event conflict" in item.value for item in app.warning)
     app.radio(key="calendar_view").set_value("Week").run()
     assert any("5 event conflict" in item.value for item in app.warning)
+    assert sum("Free time" in panel.label for panel in app.expander) == 7
     assert schedule.list_items() == before
     # Move the second series to be adjacent, not overlapping, through existing CRUD.
     app.radio(key="page").set_value("Events / Add Item").run()

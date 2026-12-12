@@ -13,7 +13,8 @@ calendar occurrences and additive schema upgrades. Flexible Tasks and other
 scheduling engines remain planned. Milestone 5 adds read-only Fixed Event
 conflict warnings, including recurring occurrences, in Today/Day/Week views.
 
-Milestones 1–5 use local naive datetimes, superseding the original
+Milestone 6 shows daily free intervals across Today/Day/Week.
+Milestones 1–6 use local naive datetimes, superseding the original
 timezone-aware/UTC proposal. No conversion or timezone libraries are introduced.
 
 The product helps a person distinguish commitments, work that still needs
@@ -94,7 +95,7 @@ The UI offers a Fixed Event/Reminder selector, a single active editing form and
 a combined chronological list. Reminder cards use a bell and one timestamp;
 event cards retain start/end intervals. ScheduleService combines typed records
 only for display, with events before reminders at equal timestamps and ID as
-a stable tie-breaker. It delegates conflict detection to the pure engine; no occupancy calculation.
+a stable tie-breaker. It delegates conflicts and free gaps to pure engines.
 
 Reminder range selection uses `range_start <= reminder_datetime < range_end`.
 Invalid, missing or timezone-aware input is rejected by ReminderService using
@@ -133,6 +134,8 @@ src/
   models/
     __init__.py
     event.py
+    conflict.py
+    free_gap.py
     reminder.py
     recurrence.py
   services/
@@ -151,6 +154,8 @@ src/
     recurrence.py
   engine/
     __init__.py
+    conflicts.py
+    free_gaps.py
     recurrence.py
   utils/
     __init__.py
@@ -203,7 +208,7 @@ Category and optional notes/location are visible; IDs/audit times are hidden.
 Empty days have explicit messages. Navigation never writes item records.
 
 Calendar remains display/navigation only: recurrence expansion is in the engine
-and services. Conflict detection is also delegated to a pure engine. No occupancy calculation, task scheduling,
+and services. Conflict and free-gap detection use pure engines. No load calculation, task scheduling,
 analytics or notifications. Datetimes stay local naive.
 
 ## Shared recurrence engine (Milestone 4)
@@ -275,7 +280,7 @@ conflict table, tasks, free gaps, load, recommendations or notifications are add
   are adjacent, not conflicting.
 - Two intervals overlap exactly when `a.start < b.end` and
   `b.start < a.end`. Require positive duration.
-- Milestones 1–5 store local naive Python datetimes in SQLite DateTime columns.
+- Milestones 1–6 store local naive Python datetimes in SQLite DateTime columns.
   EventService and ReminderService reject missing, non-datetime and timezone-aware inputs.
   No UTC conversion or timezone preferences are implemented.
 - Range queries return complete records overlapping the half-open query range,
@@ -297,7 +302,15 @@ Classify Fixed Event versus Fixed Event as a commitment conflict and any
 overlap involving an accepted task block as a placement collision.
 Reminders and unscheduled tasks are excluded entirely.
 
-### Free-gap detection
+### Free-gap detection (Milestone 6)
+
+`find_free_gaps` clips expanded events to a finite window, sorts them and
+advances a cursor to the latest busy end. A later start exposes a gap; a
+trailing gap ends at the window boundary. This implicitly merges adjacent,
+nested and overlapping events in O(n log n) time. The optional minimum is
+inclusive. DayAgenda and WeekAgenda expose all gaps per full local day
+including nights, using the same snapshot as conflicts. No additional queries
+or writes. Future planning windows and task blocks are described below.
 
 Build the union of occupied intervals and subtract it from the chosen planning
 windows. Return ordered gaps with start, end and duration, optionally filtered
@@ -426,17 +439,18 @@ describe ordering, not permission to build ahead.
    Virtual expansion only; whole-series edit/delete and safe additive upgrades.
    Verify boundaries, overnight duration, no duplicates/materialization, recurrence
    persistence/removal, real M3 upgrade, UI controls and existing regressions.
-7. **Milestone 5 — Conflict Detection (current):** pure occurrence-pair overlap
+7. **Milestone 5 — Conflict Detection (complete):** pure occurrence-pair overlap
    detection, reminder exclusion, clipped day/week warnings, stable identities,
    no duplicate weekly pairs, no writes or automatic rescheduling.
-   Free gaps, merged busy intervals and daily load remain future milestones.
-8. **Preferences and recommendations:** configurable planning/sleep/meal
+8. **Milestone 6 — Free Gap Detection (current):** read-only daily gaps from
+   merged event intervals. Daily load remains future work.
+9. **Preferences and recommendations:** configurable planning/sleep/meal
    windows and deterministic suggestions. Verify impossible recommendations
    are explained and suggestions do not mutate occupancy.
-9. **Flexible task scheduling:** proposals, explicit acceptance, unscheduling
+10. **Flexible task scheduling:** proposals, explicit acceptance, unscheduling
    and collision reporting for accepted blocks. Verify deadline boundaries,
    tie-breaking, occupied gaps and insufficient contiguous capacity.
-10. **Weekly analytics and portfolio polish:** pandas/Plotly reporting,
+11. **Weekly analytics and portfolio polish:** pandas/Plotly reporting,
    documented metric definitions, example walkthrough and interview-ready
    explanation. Verify report aggregates against domain results.
 
@@ -452,4 +466,4 @@ placements, a deterministic greedy scheduler, virtual recurrence occurrences,
 and in-app reminders. These choices keep the project understandable while
 leaving clear extension points. Only the foundation and Fixed Event CRUD are
 implemented together with the Reminder Layer, read-only calendar agendas and shared
-recurrence. Other scheduling engines and product milestones remain unimplemented.
+recurrence, conflict detection and free gaps. Other engines remain unimplemented.

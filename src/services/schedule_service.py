@@ -1,9 +1,10 @@
-"""Chronological display composition, not an occupancy or scheduling engine."""
+"""Compose calendar views and analyses from the same expanded occurrences."""
 
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 
 from src.engine.conflicts import detect_conflicts
+from src.engine.free_gaps import find_free_gaps
 from src.engine.recurrence import generate_occurrences
 from src.models.conflict import DayAgenda, WeekAgenda
 from src.models.event import Event
@@ -86,14 +87,21 @@ class ScheduleService:
     def get_day_agenda(self, day: date) -> DayAgenda:
         """Analyze the same expanded snapshot displayed by the UI, with no writes."""
         items = self.get_day_schedule(day)
-        return DayAgenda(items, detect_conflicts(items, *get_day_bounds(day)))
+        bounds = get_day_bounds(day)
+        return DayAgenda(
+            items, detect_conflicts(items, *bounds), find_free_gaps(items, *bounds)
+        )
 
     def get_week_agenda(self, day: date) -> WeekAgenda:
         days = self.get_week_schedule(day)
         # Multi-day occurrences appear in several agendas. The pure detector
         # deduplicates by occurrence identity, not just by stored series ID.
         items = (item for daily_items in days.values() for item in daily_items)
-        return WeekAgenda(days, detect_conflicts(items, *get_week_bounds(day)))
+        gaps = {
+            selected: find_free_gaps(entries, *get_day_bounds(selected))
+            for selected, entries in days.items()
+        }
+        return WeekAgenda(days, detect_conflicts(items, *get_week_bounds(day)), gaps)
 
     def get_week_schedule(self, day: date) -> dict[date, list[Event | Reminder]]:
         """Seven Monday–Sunday agendas, including empty days.
