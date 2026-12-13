@@ -4,9 +4,13 @@ from dataclasses import replace
 from datetime import date, datetime, timedelta
 
 from src.engine.conflicts import detect_conflicts
+from src.engine.free_gaps import find_free_gaps
+from src.engine.planning_day import awake_window
 from src.engine.recurrence import generate_occurrences
 from src.models.conflict import DayAgenda, WeekAgenda
 from src.models.event import Event
+from src.models.free_gap import FreeGap
+from src.models.preferences import Preferences
 from src.models.reminder import Reminder
 from src.services.event_service import EventService
 from src.services.reminder_service import ReminderService
@@ -33,7 +37,13 @@ def _in_range(item: Event | Reminder, start: datetime, end: datetime) -> bool:
 
 
 class ScheduleService:
-    def __init__(self, events: EventService, reminders: ReminderService) -> None:
+    def __init__(
+        self,
+        events: EventService,
+        reminders: ReminderService,
+        preferences: Preferences = Preferences(),
+    ) -> None:
+        self.preferences = preferences
         self._events = events
         self._reminders = reminders
 
@@ -83,17 +93,31 @@ class ScheduleService:
     def get_day_schedule(self, day: date) -> list[Event | Reminder]:
         return self.get_schedule_between(*get_day_bounds(day))
 
+    def planning_snapshot(self, first: date, count: int) -> list[Event | Reminder]:
+        """Include complete calendar dates AND the last day's after-midnight tail."""
+        last = first + timedelta(days=count - 1)
+        end = max(get_day_bounds(last)[1], awake_window(last, self.preferences)[1])
+        return self.get_schedule_between(get_day_bounds(first)[0], end)
+
+    def free_gaps(self, day: date, items: list[Event | Reminder]) -> list[FreeGap]:
+        return find_free_gaps(items, *awake_window(day, self.preferences))
+
     def get_day_agenda(self, day: date) -> DayAgenda:
         """Analyze the same expanded snapshot displayed by the UI, with no writes."""
-        items = self.get_day_schedule(day)
-        return DayAgenda(items, detect_conflicts(items, *get_day_bounds(day)))
+        snapshot = self.planning_snapshot(day, 1)
+        bounds = get_day_bounds(day)
+        items = [item for item in snapshot if _in_range(item, *bounds)]
+        return DayAgenda(
+            items, detect_conflicts(items, *bounds), self.free_gaps(day, snapshot)
+        )
 
     def get_week_agenda(self, day: date) -> WeekAgenda:
-        days = self.get_week_schedule(day)
-        # Multi-day occurrences appear in several agendas. The pure detector
-        # deduplicates by occurrence identity, not just by stored series ID.
-        items = (item for daily_items in days.values() for item in daily_items)
-        return WeekAgenda(days, detect_conflicts(items, *get_week_bounds(day)))
+        bounds = get_week_bounds(day)
+        monday = bounds[0].date()
+        snapshot = self.planning_snapshot(monday, 7)
+        days = self._group_week(monday, snapshot)
+        gaps = {d: self.free_gaps(d, snapshot) for d in days}
+        return WeekAgenda(days, detect_conflicts(snapshot, *bounds), gaps)
 
     def get_week_schedule(self, day: date) -> dict[date, list[Event | Reminder]]:
         """Seven Monday–Sunday agendas, including empty days.
@@ -103,7 +127,12 @@ class ScheduleService:
         """
         start, end = get_week_bounds(day)
         items = self.get_schedule_between(start, end)
-        monday = start.date()
+        return self._group_week(start.date(), items)
+
+    @staticmethod
+    def _group_week(
+        monday: date, items: list[Event | Reminder]
+    ) -> dict[date, list[Event | Reminder]]:
         days = {}
         for offset in range(7):
             selected = monday + timedelta(days=offset)

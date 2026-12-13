@@ -43,14 +43,15 @@ def main() -> None:
         )
         events = EventService(EventRepository(engine))
         reminders = ReminderService(ReminderRepository(engine))
-        schedule = ScheduleService(events, reminders)
+        preferences = PreferencesService(PreferencesRepository(engine))
+        schedule = ScheduleService(events, reminders, preferences.get())
         page = st.sidebar.radio(
             "Navigate",
             ("Today", "Calendar", "Events / Add Item", "Settings"),
             key="page",
         )
         if page == "Settings":
-            render_settings(PreferencesService(PreferencesRepository(engine)))
+            render_settings(preferences)
             return
         if page == "Today":
             render_today(schedule)

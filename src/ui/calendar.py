@@ -6,6 +6,7 @@ import streamlit as st
 
 from src.models.conflict import EventConflict
 from src.models.event import Event
+from src.models.free_gap import FreeGap
 from src.models.recurrence import RecurrenceValidationError
 from src.models.reminder import Reminder
 from src.services.event_service import EventStorageError
@@ -120,10 +121,23 @@ def _render_conflicts(conflicts: list[EventConflict]) -> None:
         )
 
 
+def _render_gaps(day: date, gaps: list[FreeGap]) -> None:
+    if not gaps:
+        st.caption("No free time during waking hours.")
+        return
+    with st.expander(f"Free time · {len(gaps)} open during waking hours"):
+        for gap in gaps:
+            start, end = gap.start_datetime, gap.end_datetime
+            left = start.strftime("%H:%M" if start.date() == day else "%a %H:%M")
+            right = end.strftime("%H:%M" if end.date() == day else "%a %H:%M")
+            st.markdown(f"**{left} – {right}** · {gap.duration_minutes:g} min")
+
+
 def _render_day(service: ScheduleService, selected: date) -> None:
     st.header(selected.strftime("%A, %d %B %Y"))
     agenda = service.get_day_agenda(selected)
     _render_conflicts(agenda.conflicts)
+    _render_gaps(selected, agenda.gaps)
     _render_items(agenda.items, "No plans or reminders for this day.")
 
 
@@ -163,6 +177,7 @@ def render_calendar(service: ScheduleService) -> None:
         _render_conflicts(agenda.conflicts)
         for day, items in days.items():
             st.subheader(day.strftime("%A, %d %B"))
+            _render_gaps(day, agenda.gaps[day])
             _render_items(items, "No items")
     except (
         EventStorageError,
