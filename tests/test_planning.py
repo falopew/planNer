@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
+from sqlalchemy import event as sql_event
 from streamlit.testing.v1 import AppTest
 
 from src.database import db
@@ -13,10 +14,12 @@ from src.models.event import EventInput
 from src.models.reminder import ReminderInput
 from src.models.task import TaskBlock, TaskInput
 from src.services.event_service import EventService
+from src.services.insights_service import get_insights
 from src.services.reminder_service import ReminderService
 from src.services.schedule_service import ScheduleService
 from src.services.scheduling_service import SchedulingService
 from src.services.task_service import TaskService
+from src.ui import calendar
 
 NOW = datetime(2026, 12, 14, 8)
 DAY = NOW.date()
@@ -150,3 +153,55 @@ def test_suggestion_ui_reject_accept_unschedule(setup: tuple) -> None:
     app.radio(key="page").set_value("Tasks").run()
     click("Unschedule")
     assert tasks.get(task.id).status == "pending"
+
+
+@pytest.mark.parametrize("count", [7, 30])
+def test_insights_recurring_unions_and_bounded_queries(
+    setup: tuple, count: int
+) -> None:
+    events, reminders, tasks, schedule, planner = setup
+    assert get_insights(schedule, tasks, DAY, count).empty
+    events.create_event(event(10, 12))
+    events.create_event(event(11, 13))
+    reminders.create_reminder(
+        ReminderInput(
+            title="Bell",
+            reminder_datetime=NOW - timedelta(days=6),
+            recurrence_rule="FREQ=DAILY",
+        )
+    )
+    task = tasks.create(work(60, category="Study"))
+    scheduled = planner.accept(planner.propose([task], NOW, 7), NOW)
+    tasks.set_status(task.id, "completed", scheduled.blocks[0].end_datetime)
+    for _ in range(10):
+        tasks.create(work())
+    before = tasks.list_tasks()
+    statements = []
+
+    @sql_event.listens_for(tasks.repository.engine, "before_cursor_execute")
+    def capture(conn: object, cursor: object, sql: str, *args: object) -> None:
+        statements.append(sql)
+
+    report = get_insights(schedule, tasks, DAY, count)
+    assert len(statements) == 7 and all(s.startswith("SELECT") for s in statements)
+    assert tasks.list_tasks() == before
+    assert len(report.load.days) == count and report.reminders == 7
+    assert report.task_minutes == 60 and report.fixed_minutes == 360
+    assert report.categories == {"Study": 60, "Other": 360}
+    assert report.occupied_minutes == 420 and report.free_minutes == 960 * count - 420
+    assert report.completed == report.finished_in_period == 1 and report.active == 10
+
+
+def test_insights_ui(setup: tuple, monkeypatch: pytest.MonkeyPatch) -> None:
+    events, _, _, _, _ = setup
+    monkeypatch.setattr(calendar, "local_today", lambda: DAY)
+    app = AppTest.from_file(
+        str(Path(__file__).parents[1] / "app.py"), default_timeout=15
+    ).run()
+    app.radio(key="page").set_value("Insights").run()
+    assert app.info and not app.get("plotly_chart")
+    events.create_event(event(10, 12))
+    app.run()
+    assert not app.exception and len(app.get("plotly_chart")) == 2
+    next(r for r in app.radio if r.label == "Period").set_value(30).run()
+    assert not app.exception and app.metric[0].value == "0.8%"

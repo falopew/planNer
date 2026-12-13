@@ -69,6 +69,19 @@ class TaskRepository:
             )
             return [to_task(row) for row in rows]
 
+    def for_report(self, start: datetime, end: datetime) -> list[FlexibleTask]:
+        with Session(self.engine) as session:
+            rows = session.scalars(
+                select(TaskRecord).where(
+                    ((TaskRecord.deadline >= start) & (TaskRecord.deadline < end))
+                    | (
+                        (TaskRecord.completed_at >= start)
+                        & (TaskRecord.completed_at < end)
+                    )
+                )
+            )
+            return [to_task(row) for row in rows]
+
     def delete(self, task_id: int) -> bool:
         with self.write() as session:
             row = session.get(TaskRecord, task_id)
