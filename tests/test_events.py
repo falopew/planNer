@@ -244,7 +244,9 @@ def test_database_constraints_and_rollback(tmp_path: Path) -> None:
         assert repository.create_event(event_input()).id > 0
         assert inspect(engine).get_table_names() == [
             "events",
+            "flexible_tasks",
             "reminders",
+            "task_blocks",
             "user_preferences",
         ]
     finally:

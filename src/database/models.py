@@ -2,12 +2,57 @@
 
 from datetime import datetime, time
 
-from sqlalchemy import CheckConstraint, DateTime, String, Text
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, Text
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
 class Base(DeclarativeBase):
     pass
+
+
+class TaskRecord(Base):
+    __tablename__ = "flexible_tasks"
+    __table_args__ = (
+        CheckConstraint("length(trim(title)) BETWEEN 1 AND 200"),
+        CheckConstraint("estimated_minutes > 0"),
+        CheckConstraint("minimum_block_minutes BETWEEN 1 AND estimated_minutes"),
+        CheckConstraint("priority IN ('low','medium','high')"),
+        CheckConstraint(
+            "status IN ('pending','partially_scheduled','scheduled',"
+            "'completed','cancelled')"
+        ),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str]
+    category: Mapped[str]
+    deadline: Mapped[datetime] = mapped_column(index=True)
+    estimated_minutes: Mapped[int]
+    priority: Mapped[str]
+    can_split: Mapped[bool]
+    minimum_block_minutes: Mapped[int]
+    status: Mapped[str] = mapped_column(default="pending")
+    created_at: Mapped[datetime]
+    updated_at: Mapped[datetime]
+    completed_at: Mapped[datetime | None]
+    blocks: Mapped[list["BlockRecord"]] = relationship(
+        order_by="BlockRecord.start_datetime",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        lazy="selectin",
+    )
+
+
+class BlockRecord(Base):
+    __tablename__ = "task_blocks"
+    __table_args__ = (CheckConstraint("end_datetime > start_datetime"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(
+        ForeignKey("flexible_tasks.id", ondelete="CASCADE"), index=True
+    )
+    start_datetime: Mapped[datetime] = mapped_column(index=True)
+    end_datetime: Mapped[datetime]
+    created_at: Mapped[datetime]
 
 
 class PreferencesRecord(Base):

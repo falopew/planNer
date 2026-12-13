@@ -202,7 +202,9 @@ def test_upgrade_preserves_existing_event_rows(tmp_path: Path) -> None:
     try:
         assert inspect(engine).get_table_names() == [
             "events",
+            "flexible_tasks",
             "reminders",
+            "task_blocks",
             "user_preferences",
         ]
         assert EventRepository(engine).get_event(event.id) == event

@@ -7,15 +7,18 @@ from src.database.db import check_database_health, initialize_database
 from src.database.preferences_repository import PreferencesRepository
 from src.database.reminder_repository import ReminderRepository
 from src.database.repositories import EventRepository
+from src.database.task_repository import TaskRepository
 from src.services.event_service import EventService
 from src.services.preferences_service import PreferencesService
 from src.services.reminder_service import ReminderService
 from src.services.schedule_service import ScheduleService
+from src.services.task_service import TaskService
 from src.ui.calendar import render_calendar, render_today
 from src.ui.events import render_event_editor
 from src.ui.reminders import render_reminder_editor
 from src.ui.schedule import render_schedule
 from src.ui.settings import render_settings
+from src.ui.tasks import render_tasks
 
 
 def main() -> None:
@@ -47,11 +50,14 @@ def main() -> None:
         schedule = ScheduleService(events, reminders, preferences.get())
         page = st.sidebar.radio(
             "Navigate",
-            ("Today", "Calendar", "Events / Add Item", "Settings"),
+            ("Today", "Calendar", "Events / Add Item", "Tasks", "Settings"),
             key="page",
         )
         if page == "Settings":
             render_settings(preferences)
+            return
+        if page == "Tasks":
+            render_tasks(TaskService(TaskRepository(engine)))
             return
         if page == "Today":
             render_today(schedule)

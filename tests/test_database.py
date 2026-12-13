@@ -19,7 +19,9 @@ def test_initialization_creates_database_and_enables_foreign_keys(
             assert connection.scalar(text("PRAGMA foreign_keys")) == 1
             assert inspect(connection).get_table_names() == [
                 "events",
+                "flexible_tasks",
                 "reminders",
+                "task_blocks",
                 "user_preferences",
             ]
         engine.dispose()
