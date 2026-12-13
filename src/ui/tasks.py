@@ -4,7 +4,9 @@ from datetime import date, datetime, time, timedelta
 
 import streamlit as st
 
+from src.engine.scheduler import HORIZONS, Proposal
 from src.models.task import CLOSED, PRIORITIES, FlexibleTask, TaskInput
+from src.services.scheduling_service import SchedulingService
 from src.services.task_service import TaskService
 from src.services.validation import InputValidationError
 from src.ui.categories import CATEGORIES
@@ -125,7 +127,62 @@ def _task_actions(service: TaskService, task: FlexibleTask) -> None:
         st.rerun()
 
 
-def render_tasks(service: TaskService) -> None:
+def _preview(proposal: Proposal, planner: SchedulingService) -> None:
+    with st.container(border=True):
+        st.subheader(f"Suggestion · {proposal.task.title}")
+        st.write(proposal.explanation)
+        for block in proposal.blocks:
+            st.write(
+                f"{block.start:%a %d %b, %H:%M} – {block.end:%a %H:%M} "
+                f"· day load {block.load:.0%} · score {block.score:.2f}"
+            )
+        a, b = st.columns(2)
+        if proposal.blocks and a.button("Accept schedule", type="primary"):
+            planner.accept(proposal, datetime.now())
+            _finish("Work scheduled.")
+        if b.button("Reject" if proposal.blocks else "Dismiss"):
+            _finish("Suggestion dismissed.")
+
+
+def _planning(tasks: list[FlexibleTask], planner: SchedulingService) -> None:
+    pending = [t for t in tasks if t.remaining_minutes > 0 and t.status not in CLOSED]
+    if proposal := st.session_state.get("proposal"):
+        _preview(proposal, planner)
+    elif pending:
+        with st.expander("Find time", expanded=True):
+            a, b = st.columns([2, 1])
+            task = a.selectbox(
+                "Plan for",
+                [None, *pending],
+                format_func=lambda t: (
+                    f"{t.title} · {t.deadline:%d %b %H:%M}"
+                    if t
+                    else "Best fit across active tasks"
+                ),
+            )
+            horizon = b.selectbox("Look ahead (days)", HORIZONS)
+            if st.button("Suggest schedule", type="primary"):
+                st.session_state.proposal = planner.propose(
+                    [task] if task else pending, datetime.now(), horizon
+                )
+                st.rerun()
+
+
+def _blocks(task: FlexibleTask, planner: SchedulingService) -> None:
+    for block in task.blocks:
+        a, b = st.columns([3, 1])
+        a.caption(
+            f"Task block · {block.start_datetime:%a %d %b %H:%M} – "
+            f"{block.end_datetime:%a %H:%M}"
+        )
+        if block.start_datetime >= datetime.now() and b.button(
+            "Unschedule", key=f"remove_block_{block.id}"
+        ):
+            planner.unschedule(task.id, block.id, datetime.now())
+            _finish("Block removed.")
+
+
+def render_tasks(service: TaskService, planner: SchedulingService) -> None:
     st.header("Tasks")
     if notice := st.session_state.pop("task_notice", None):
         st.success(notice)
@@ -143,6 +200,7 @@ def render_tasks(service: TaskService) -> None:
             "Show", ("Active", "Completed", "Cancelled", "All"), horizontal=True
         )
         tasks = service.list_tasks(view)
+        _planning(tasks, planner)
         if not tasks:
             st.info("No tasks in this view.")
         for task in tasks:
@@ -158,6 +216,8 @@ def render_tasks(service: TaskService) -> None:
             )
             if task.description:
                 st.text(task.description)
+            _blocks(task, planner)
             _task_actions(service, task)
     except InputValidationError as error:
+        st.session_state.pop("proposal", None)
         st.error(str(error))

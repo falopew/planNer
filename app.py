@@ -12,6 +12,7 @@ from src.services.event_service import EventService
 from src.services.preferences_service import PreferencesService
 from src.services.reminder_service import ReminderService
 from src.services.schedule_service import ScheduleService
+from src.services.scheduling_service import SchedulingService
 from src.services.task_service import TaskService
 from src.ui.calendar import render_calendar, render_today
 from src.ui.events import render_event_editor
@@ -47,7 +48,8 @@ def main() -> None:
         events = EventService(EventRepository(engine))
         reminders = ReminderService(ReminderRepository(engine))
         preferences = PreferencesService(PreferencesRepository(engine))
-        schedule = ScheduleService(events, reminders, preferences.get())
+        tasks = TaskRepository(engine)
+        schedule = ScheduleService(events, reminders, preferences.get(), tasks)
         page = st.sidebar.radio(
             "Navigate",
             ("Today", "Calendar", "Events / Add Item", "Tasks", "Settings"),
@@ -57,7 +59,7 @@ def main() -> None:
             render_settings(preferences)
             return
         if page == "Tasks":
-            render_tasks(TaskService(TaskRepository(engine)))
+            render_tasks(TaskService(tasks), SchedulingService(tasks, schedule))
             return
         if page == "Today":
             render_today(schedule)

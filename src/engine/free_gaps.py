@@ -3,13 +3,13 @@
 from collections.abc import Iterable
 from datetime import datetime
 
-from src.models.event import Event
 from src.models.free_gap import FreeGap
+from src.models.items import CalendarItem
 from src.models.reminder import Reminder
 
 
 def busy_intervals(
-    items: Iterable[Event | Reminder], start: datetime, end: datetime
+    items: Iterable[CalendarItem], start: datetime, end: datetime
 ) -> list[tuple[datetime, datetime]]:
     """Clip and merge the union, including touching intervals."""
     if start.tzinfo is not None or end.tzinfo is not None or end <= start:
@@ -34,7 +34,7 @@ def busy_intervals(
 
 
 def find_free_gaps(
-    items: Iterable[Event | Reminder], start: datetime, end: datetime
+    items: Iterable[CalendarItem], start: datetime, end: datetime
 ) -> list[FreeGap]:
     gaps = []
     cursor = start

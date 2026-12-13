@@ -7,8 +7,9 @@ import streamlit as st
 from src.models.conflict import EventConflict
 from src.models.event import Event
 from src.models.free_gap import FreeGap
+from src.models.items import CalendarItem
 from src.models.recurrence import RecurrenceValidationError
-from src.models.reminder import Reminder
+from src.models.task import TaskBlock
 from src.services.event_service import EventStorageError
 from src.services.reminder_service import ReminderStorageError
 from src.services.schedule_service import ScheduleService
@@ -70,11 +71,17 @@ def _date_navigation(key: str, today: date, week: bool = False) -> date | None:
     )
 
 
-def _render_items(items: list[Event | Reminder], empty_message: str) -> None:
+def _render_items(items: list[CalendarItem], empty_message: str) -> None:
     if not items:
         st.info(empty_message)
     for item in items:
-        if isinstance(item, Event):
+        if isinstance(item, TaskBlock):
+            st.caption(
+                f"Scheduled task · {item.start_datetime:%d %b %H:%M} – "
+                f"{item.end_datetime:%d %b %H:%M} · {duration(item.minutes)}"
+            )
+            st.subheader(item.title)
+        elif isinstance(item, Event):
             with st.container(border=True):
                 if item.start_datetime.date() == item.end_datetime.date():
                     interval = (
@@ -108,8 +115,16 @@ def _render_conflicts(conflicts: list[EventConflict]) -> None:
     if not conflicts:
         st.caption("No event conflicts in this view.")
         return
+    label = (
+        "event"
+        if all(
+            isinstance(c.first, Event) and isinstance(c.second, Event)
+            for c in conflicts
+        )
+        else "schedule"
+    )
     st.warning(
-        f"{len(conflicts)} event conflict(s) in this view. "
+        f"{len(conflicts)} {label} conflict(s) in this view. "
         "Events are not moved automatically."
     )
     for conflict in conflicts:

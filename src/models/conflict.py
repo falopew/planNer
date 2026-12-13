@@ -4,22 +4,21 @@ from dataclasses import dataclass
 from datetime import date, datetime
 
 from src.engine.load import DayLoad, LoadSummary
-from src.models.event import Event
 from src.models.free_gap import FreeGap
-from src.models.reminder import Reminder
+from src.models.items import CalendarItem, Occupant
 
 
 @dataclass(frozen=True)
 class EventConflict:
-    first: Event
-    second: Event
+    first: Occupant
+    second: Occupant
     overlap_start: datetime
     overlap_end: datetime
 
 
 @dataclass(frozen=True)
 class DayAgenda:
-    items: list[Event | Reminder]
+    items: list[CalendarItem]
     conflicts: list[EventConflict]
     gaps: list[FreeGap]
     load: DayLoad
@@ -27,7 +26,7 @@ class DayAgenda:
 
 @dataclass(frozen=True)
 class WeekAgenda:
-    days: dict[date, list[Event | Reminder]]
+    days: dict[date, list[CalendarItem]]
     conflicts: list[EventConflict]
     gaps: dict[date, list[FreeGap]]
     load: LoadSummary

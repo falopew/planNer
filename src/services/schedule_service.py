@@ -3,6 +3,7 @@
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 
+from src.database.task_repository import TaskRepository
 from src.engine.conflicts import detect_conflicts
 from src.engine.free_gaps import find_free_gaps
 from src.engine.load import day_load, summarize_load
@@ -12,28 +13,34 @@ from src.engine.recurrence import generate_occurrences
 from src.models.conflict import DayAgenda, WeekAgenda
 from src.models.event import Event
 from src.models.free_gap import FreeGap
+from src.models.items import CalendarItem
 from src.models.preferences import Preferences
 from src.models.reminder import Reminder
+from src.models.task import TaskBlock
 from src.services.event_service import EventService
 from src.services.reminder_service import ReminderService
 from src.utils.time_utils import get_day_bounds, get_week_bounds
 
 
-def _display_order(item: Event | Reminder) -> tuple[datetime, int, int]:
+def _display_order(item: CalendarItem) -> tuple[datetime, int, int]:
     if isinstance(item, Event):
         return item.start_datetime, 0, item.id
-    return item.reminder_datetime, 1, item.id
+    if isinstance(item, TaskBlock):
+        return item.start_datetime, 1, item.id
+    return item.reminder_datetime, 2, item.id
 
 
-def occurrence_identity(item: Event | Reminder) -> tuple[str, int, datetime]:
+def occurrence_identity(item: CalendarItem) -> tuple[str, int, datetime]:
     """id is always the persisted SOURCE id, never a fake occurrence row id."""
     if isinstance(item, Event):
         return "event", item.id, item.start_datetime
+    if isinstance(item, TaskBlock):
+        return "block", item.id, item.start_datetime
     return "reminder", item.id, item.reminder_datetime
 
 
-def _in_range(item: Event | Reminder, start: datetime, end: datetime) -> bool:
-    if isinstance(item, Event):
+def _in_range(item: CalendarItem, start: datetime, end: datetime) -> bool:
+    if not isinstance(item, Reminder):
         return item.start_datetime < end and item.end_datetime > start
     return start <= item.reminder_datetime < end
 
@@ -44,8 +51,10 @@ class ScheduleService:
         events: EventService,
         reminders: ReminderService,
         preferences: Preferences = Preferences(),
+        tasks: TaskRepository | None = None,
     ) -> None:
         self.preferences = preferences
+        self._tasks = tasks
         self._events = events
         self._reminders = reminders
 
@@ -59,9 +68,9 @@ class ScheduleService:
 
     def get_schedule_between(
         self, start: datetime, end: datetime
-    ) -> list[Event | Reminder]:
+    ) -> list[CalendarItem]:
         """Return ordinary rows and virtual copies, with source IDs preserved."""
-        items: list[Event | Reminder] = [
+        items: list[CalendarItem] = [
             item
             for item in [
                 *self._events.get_events_between(start, end),
@@ -69,6 +78,8 @@ class ScheduleService:
             ]
             if item.recurrence_rule is None
         ]
+        if self._tasks is not None:
+            items.extend(self._tasks.blocks_between(start, end))
         for event in self._events.list_recurring_events(end):
             duration = event.end_datetime - event.start_datetime
             lower = start - min(duration, start - datetime.min)
@@ -92,16 +103,16 @@ class ScheduleService:
             )
         return sorted(items, key=_display_order)
 
-    def get_day_schedule(self, day: date) -> list[Event | Reminder]:
+    def get_day_schedule(self, day: date) -> list[CalendarItem]:
         return self.get_schedule_between(*get_day_bounds(day))
 
-    def planning_snapshot(self, first: date, count: int) -> list[Event | Reminder]:
+    def planning_snapshot(self, first: date, count: int) -> list[CalendarItem]:
         """Include complete calendar dates AND the last day's after-midnight tail."""
         last = first + timedelta(days=count - 1)
         end = max(get_day_bounds(last)[1], awake_window(last, self.preferences)[1])
         return self.get_schedule_between(get_day_bounds(first)[0], end)
 
-    def free_gaps(self, day: date, items: list[Event | Reminder]) -> list[FreeGap]:
+    def free_gaps(self, day: date, items: list[CalendarItem]) -> list[FreeGap]:
         return find_free_gaps(items, *awake_window(day, self.preferences))
 
     def get_day_agenda(self, day: date) -> DayAgenda:
@@ -128,7 +139,7 @@ class ScheduleService:
         agenda = self.get_day_agenda(today + timedelta(days=1))
         return agenda.load.load_percent, prepare_day(agenda, self.preferences)
 
-    def get_week_schedule(self, day: date) -> dict[date, list[Event | Reminder]]:
+    def get_week_schedule(self, day: date) -> dict[date, list[CalendarItem]]:
         """Seven Monday–Sunday agendas, including empty days.
 
         Fetch/expand once for the whole week, then group using the same semantics.
@@ -140,8 +151,8 @@ class ScheduleService:
 
     @staticmethod
     def _group_week(
-        monday: date, items: list[Event | Reminder]
-    ) -> dict[date, list[Event | Reminder]]:
+        monday: date, items: list[CalendarItem]
+    ) -> dict[date, list[CalendarItem]]:
         days = {}
         for offset in range(7):
             selected = monday + timedelta(days=offset)

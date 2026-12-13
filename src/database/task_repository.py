@@ -76,3 +76,15 @@ class TaskRepository:
                 return False
             session.delete(row)
             return True
+
+    def blocks_between(self, start: datetime, end: datetime) -> list[TaskBlock]:
+        with Session(self.engine) as session:
+            rows = session.execute(
+                select(BlockRecord, TaskRecord.title, TaskRecord.category)
+                .join(TaskRecord)
+                .where(
+                    BlockRecord.start_datetime < end, BlockRecord.end_datetime > start
+                )
+                .order_by(BlockRecord.start_datetime, BlockRecord.id)
+            )
+            return [to_block(row, title, category) for row, title, category in rows]
