@@ -22,7 +22,7 @@ def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AppTest:
     )
     monkeypatch.setattr(calendar, "local_today", lambda: date(2026, 9, 21))
     application = AppTest.from_file(str(APP_PATH), default_timeout=15).run()
-    return application.radio(key="page").set_value("Events / Add Item").run()
+    return application.button(key="quick_add_button").click().run()
 
 
 def widget(app: AppTest, kind: str, label: str) -> object:
@@ -86,7 +86,7 @@ def test_create_edit_remove_and_delete_whole_series(
     app.radio(key="calendar_view").set_value("Week").run()
     app.date_input(key="week_date").set_value(future).run()
     assert title in [item.value for item in app.subheader]
-    app.radio(key="page").set_value("Events / Add Item").run()
+    app.button(key="quick_add_button").click().run()
     click(app, "Edit" if kind == "event" else "Edit reminder")
     assert widget(app, "selectbox", "Repeat").value == pattern
     assert any("entire series" in item.value for item in app.caption)
@@ -98,7 +98,7 @@ def test_create_edit_remove_and_delete_whole_series(
     app.radio(key="calendar_view").set_value("Day").run()
     app.date_input(key="day_date").set_value(future).run()
     assert title not in [item.value for item in app.subheader]
-    app.radio(key="page").set_value("Events / Add Item").run()
+    app.button(key="quick_add_button").click().run()
     click(app, "Edit" if kind == "event" else "Edit reminder")
     choose(app, "Repeat", pattern)
     click(app, "Save changes" if kind == "event" else "Save reminder changes")

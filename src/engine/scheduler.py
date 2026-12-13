@@ -144,9 +144,10 @@ def suggest(
     blocks = _allocate(task, now, available)
     if not blocks:
         return Proposal(task, (), now, horizon, NO_FIT)
+    noun = "block" if len(blocks) == 1 else "blocks"
     explanation = (
         f"{task.priority.title()} priority · due {task.deadline:%a %d %b %H:%M}. "
-        f"Fits in {len(blocks)} free block(s). "
+        f"Fits in {len(blocks)} free {noun}. "
         "Closer deadlines, higher priority, tighter fits and lighter days rank higher."
     )
     return Proposal(task, tuple(blocks), now, horizon, explanation)

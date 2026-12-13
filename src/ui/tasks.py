@@ -204,16 +204,17 @@ def render_tasks(service: TaskService, planner: SchedulingService) -> None:
         if not tasks:
             st.info("No tasks in this view.")
         for task in tasks:
-            st.subheader(task.title)
-            st.caption(
-                f"Due {task.deadline:%a %d %b %Y, %H:%M} · "
-                f"{task.priority.title()} priority · {task.category}"
-            )
-            st.write(
-                f"{task.status.replace('_', ' ').title()} · "
-                f"{duration(task.scheduled_minutes)} scheduled of "
-                f"{duration(task.estimated_minutes)}"
-            )
+            with st.container(gap="xxsmall"):
+                st.subheader(task.title)
+                st.write(
+                    f"{task.status.replace('_', ' ').title()} · "
+                    f"{duration(task.scheduled_minutes)} scheduled of "
+                    f"{duration(task.estimated_minutes)}"
+                )
+                st.caption(
+                    f"Due {task.deadline:%a %d %b %Y, %H:%M} · "
+                    f"{task.priority.title()} priority · {task.category}"
+                )
             if task.description:
                 st.text(task.description)
             _blocks(task, planner)

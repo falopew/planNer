@@ -127,7 +127,7 @@ def test_ui_today_day_week_and_resolution(services: tuple) -> None:
     assert any("5 event conflict" in item.value for item in app.warning)
     assert schedule.list_items() == before
     # Move the second series to be adjacent, not overlapping, through existing CRUD.
-    app.radio(key="page").set_value("Events / Add Item").run()
+    app.button(key="quick_add_button").click().run()
     meeting = next(item for item in events.list_events() if item.title == "Meeting")
     app.button(key=f"edit_{meeting.id}").click().run()
     next(item for item in app.time_input if item.label == "Start time").set_value(

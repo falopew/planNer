@@ -7,10 +7,12 @@ from sqlalchemy import event as sql_event
 from streamlit.testing.v1 import AppTest
 
 from src.database import db
+from src.database.preferences_repository import PreferencesRepository
 from src.database.reminder_repository import ReminderRepository
 from src.database.repositories import EventRepository
 from src.database.task_repository import TaskRepository
 from src.models.event import EventInput
+from src.models.preferences import Preferences
 from src.models.reminder import ReminderInput
 from src.models.task import TaskBlock, TaskInput
 from src.services.event_service import EventService
@@ -88,7 +90,7 @@ def test_confirm_recurrence_load_recommendations_and_collisions(setup: tuple) ->
     assert len(tasks.get(task.id).blocks) == 1
 
 
-@pytest.mark.parametrize("cause", ["event", "time", "edit", "block"])
+@pytest.mark.parametrize("cause", ["event", "time", "edit", "block", "preferences"])
 def test_stale_atomic(setup: tuple, cause: str) -> None:
     events, _, tasks, _, planner = setup
     task = tasks.create(work())
@@ -100,6 +102,10 @@ def test_stale_atomic(setup: tuple, cause: str) -> None:
         tasks.update(task.id, work(60))
     elif cause == "time":
         now += timedelta(minutes=1)
+    elif cause == "preferences":
+        PreferencesRepository(tasks.repository.engine).save(
+            Preferences(preferred_sleep_minutes=420)
+        )
     else:
         planner.accept(planner.propose([tasks.create(work())], NOW, 14), NOW)
     with pytest.raises(ValueError, match="changed"):
@@ -205,3 +211,28 @@ def test_insights_ui(setup: tuple, monkeypatch: pytest.MonkeyPatch) -> None:
     assert not app.exception and len(app.get("plotly_chart")) == 2
     next(r for r in app.radio if r.label == "Period").set_value(30).run()
     assert not app.exception and app.metric[0].value == "0.8%"
+
+
+def test_competing_tasks_and_explicit_selection(setup: tuple) -> None:
+    _, _, tasks, _, planner = setup
+    low = tasks.create(work(priority="low"))
+    high = tasks.create(work(priority="high"))
+    assert planner.propose([low, high], NOW, 7).task == high
+    assert planner.propose([low], NOW, 7).task == low
+    assert not tasks.get(high.id).blocks
+
+
+def test_quick_add_task_and_close(setup: tuple) -> None:
+    _, _, tasks, _, _ = setup
+    app = AppTest.from_file(
+        str(Path(__file__).parents[1] / "app.py"), default_timeout=15
+    ).run()
+    app.radio(key="page").set_value("Calendar").run()
+    app.button(key="quick_add_button").click().run()
+    app.radio(key="item_type").set_value("Task").run()
+    app.text_input[0].set_value("Essay")
+    next(b for b in app.button if b.label == "Create task").click().run()
+    assert tasks.list_tasks()[0].title == "Essay"
+    next(b for b in app.button if b.label == "Close").click().run()
+    assert not app.exception and app.radio(key="page").value == "Calendar"
+    assert app.radio(key="calendar_view").value == "Day"

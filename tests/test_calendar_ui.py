@@ -100,12 +100,12 @@ def test_navigation_dates_week_and_no_writes(database: Path) -> None:
     app.radio(key="calendar_view").set_value("Week").run()
     assert "21 Sep 2026" in app.header[0].value
     assert "27 Sep 2026" in app.header[0].value
-    assert len([item for item in app.info if item.value == "No items"]) == 5
+    assert len([item for item in app.caption if item.value == "No items"]) == 5
     assert "Lecture" in [item.value for item in app.subheader]
     assert "🔔 Medication" in [item.value for item in app.subheader]
     click(app, "Next Week")
     assert app.date_input(key="week_date").value == date(2026, 9, 28)
-    assert len(app.info) == 7
+    assert sum(item.value == "No items" for item in app.caption) == 7
     click(app, "Previous Week")
     click(app, "Previous Week")
     click(app, "Current Week")
@@ -155,7 +155,7 @@ def test_empty_and_cleared_selection(database: Path) -> None:
     click(app, "Today")
     assert app.date_input(key="day_date").value == TODAY
     app.radio(key="calendar_view").set_value("Week").run()
-    assert len(app.info) == 7
+    assert sum(item.value == "No items" for item in app.caption) == 7
     app.date_input(key="week_date").set_value(None).run()
     assert not app.exception
     assert any("Choose a date" in item.value for item in app.info)

@@ -17,7 +17,7 @@ STALE = "Your schedule changed. Please generate suggestions again."
 class SchedulingService:
     def __init__(self, repository: TaskRepository, schedule: ScheduleService) -> None:
         self.repository = repository
-        self.schedule = schedule
+        self.schedule = schedule.with_blocks(repository)
 
     def propose(
         self, tasks: list[FlexibleTask], now: datetime, horizon: int

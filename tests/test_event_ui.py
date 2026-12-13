@@ -15,7 +15,7 @@ APP_PATH = Path(__file__).resolve().parents[1] / "app.py"
 
 def crud_app() -> AppTest:
     app = AppTest.from_file(str(APP_PATH), default_timeout=15).run()
-    return app.radio(key="page").set_value("Events / Add Item").run()
+    return app.button(key="quick_add_button").click().run()
 
 
 def click(app: AppTest, label: str) -> AppTest:

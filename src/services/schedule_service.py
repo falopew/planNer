@@ -1,4 +1,4 @@
-"""Chronological display composition, not an occupancy or scheduling engine."""
+"""Compose calendar views and planning analyses from bounded occurrence queries."""
 
 from dataclasses import replace
 from datetime import date, datetime, timedelta
@@ -46,6 +46,10 @@ def _in_range(item: CalendarItem, start: datetime, end: datetime) -> bool:
 
 
 class ScheduleService:
+    @staticmethod
+    def next_item(agenda: DayAgenda, now: datetime) -> CalendarItem | None:
+        return next((i for i in agenda.items if _display_order(i)[0] >= now), None)
+
     def __init__(
         self,
         events: EventService,
@@ -57,6 +61,10 @@ class ScheduleService:
         self._tasks = tasks
         self._events = events
         self._reminders = reminders
+
+    def with_blocks(self, tasks: TaskRepository) -> "ScheduleService":
+        """An acceptance check must always include the target store's blocks."""
+        return ScheduleService(self._events, self._reminders, self.preferences, tasks)
 
     def list_items(self) -> list[Event | Reminder]:
         """Return stored base items for CRUD, NOT an unbounded expanded schedule."""

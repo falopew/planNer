@@ -45,11 +45,6 @@ def _form(service: ReminderService, reminder: Reminder | None) -> None:
             max_chars=200,
             key=f"{form_key}_title",
         )
-        description = st.text_area(
-            "Description",
-            value=reminder.description if reminder else "",
-            key=f"{form_key}_description",
-        )
         day = st.date_input(
             "Date",
             value=reminder.reminder_datetime.date() if reminder else date.today(),
@@ -66,11 +61,17 @@ def _form(service: ReminderService, reminder: Reminder | None) -> None:
             index=categories.index(reminder.category if reminder else "Other"),
             key=f"{form_key}_category",
         )
-        recurrence = render_recurrence_controls(
-            form_key,
-            reminder.recurrence_rule if reminder else None,
-            reminder.reminder_datetime if reminder else None,
-        )
+        with st.expander("Notes & recurrence", expanded=bool(reminder)):
+            description = st.text_area(
+                "Description",
+                value=reminder.description if reminder else "",
+                key=f"{form_key}_description",
+            )
+            recurrence = render_recurrence_controls(
+                form_key,
+                reminder.recurrence_rule if reminder else None,
+                reminder.reminder_datetime if reminder else None,
+            )
         if reminder and reminder.recurrence_rule:
             st.caption("Editing recurrence changes the entire series.")
         submitted = st.button(

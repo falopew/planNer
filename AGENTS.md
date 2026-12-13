@@ -13,7 +13,7 @@ Today/Tomorrow, selected-day and Monday–Sunday week agendas. Milestone 4 adds
 shared Event/Reminder recurrence with virtual occurrences and additive SQLite upgrades.
 A roadmap is
 not authorization to implement it. Complete only the milestone requested.
-Work for Milestone 5 belongs on `milestone-5-conflict-detection`, with a Pull Request
+V1 work for Milestones 6–13 belongs on `v1-milestones-6-13`, with a Pull Request
 against `main`. Do not commit to main or merge the PR automatically.
 Do not introduce LLM/AI functionality, external calendar integrations,
 authentication, background notification infrastructure, or other future scope
@@ -52,7 +52,7 @@ without an explicit request.
 - Day ranges are midnight to next midnight; weeks are Monday to next Monday.
   Include overlapping events, with reminders selected by their single timestamp.
   Sort by original start/reminder time, then Event before Reminder, then ID.
-- Calendar navigation is read-only. Preserve CRUD under Events / Add Item.
+- Calendar navigation is read-only. Preserve event/reminder CRUD under Quick add.
   No grid, inline editing, recurrence, conflicts, analytics or scheduling in M3.
 
 ## Recurrence rules (Milestone 4)
@@ -86,6 +86,17 @@ without an explicit request.
   including once per week for multi-day overlaps. Preserve deterministic ordering.
 - This milestone excludes free-gap/load calculations, tasks and recommendations.
 
+## V1 (M6–M13)
+
+- See docs/PRODUCT_SPEC.md for the current acceptance criteria. Keep naive
+  local times and separate calendar dates from potentially overnight awake windows.
+- Include accepted task blocks in conflicts, free gaps, load, meal availability
+  and insights. Keep deadline-only tasks and reminders out of occupancy.
+- Schedule only with explicit confirmation, rechecking availability under
+  SQLite's writer lock. Never materialize suggestions as events.
+- Keep one settings row. Preserve the M5 schema fixture and existing user data.
+- Run the full regression suite, both Ruff checks and pip check per milestone.
+
 ## Stack and boundaries
 
 Target Python 3.12+, Streamlit, SQLite, SQLAlchemy, pandas, Plotly,
@@ -99,7 +110,7 @@ Planned layers:
 - `src/services/`: application use cases, orchestration, transactions.
 - `src/models/`: plain dataclasses. EventService and ReminderService validate
   their own input using small shared validators in `src/services/validation.py`.
-- `src/engine/`: pure recurrence and future scheduling
+- `src/engine/`: pure recurrence and scheduling
   algorithms; no Streamlit, SQLAlchemy, database access or network calls.
 - `src/database/`: SQLAlchemy mappings, queries and session setup.
 

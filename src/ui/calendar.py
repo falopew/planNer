@@ -1,6 +1,6 @@
 """Read-only agenda views. Selection and range filtering belong to services."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import streamlit as st
 
@@ -9,6 +9,7 @@ from src.models.event import Event
 from src.models.free_gap import FreeGap
 from src.models.items import CalendarItem
 from src.models.recurrence import RecurrenceValidationError
+from src.models.reminder import Reminder
 from src.models.task import TaskBlock
 from src.services.event_service import EventStorageError
 from src.services.reminder_service import ReminderStorageError
@@ -73,7 +74,10 @@ def _date_navigation(key: str, today: date, week: bool = False) -> date | None:
 
 def _render_items(items: list[CalendarItem], empty_message: str) -> None:
     if not items:
-        st.info(empty_message)
+        if empty_message == "No items":
+            st.caption(empty_message)
+        else:
+            st.info(empty_message)
     for item in items:
         if isinstance(item, TaskBlock):
             st.caption(
@@ -82,7 +86,7 @@ def _render_items(items: list[CalendarItem], empty_message: str) -> None:
             )
             st.subheader(item.title)
         elif isinstance(item, Event):
-            with st.container(border=True):
+            with st.container(gap="xxsmall"):
                 if item.start_datetime.date() == item.end_datetime.date():
                     interval = (
                         f"{item.start_datetime:%H:%M} – {item.end_datetime:%H:%M}"
@@ -95,18 +99,23 @@ def _render_items(items: list[CalendarItem], empty_message: str) -> None:
                     )
                 st.caption(f"Fixed Event · {interval}")
                 st.subheader(item.title)
-                st.caption(item.category)
+                span = item.end_datetime - item.start_datetime
+                st.caption(f"{item.category} · {duration(span.total_seconds() / 60)}")
                 if item.location:
                     st.text(f"Location: {item.location}")
                 if item.description:
                     st.text(item.description)
         else:
             # No bordered duration block: a reminder is a single instant.
-            st.subheader(f"🔔 {item.title}")
-            st.caption(
-                f"Reminder · {item.reminder_datetime:%H:%M} · "
-                f"{item.category} · No occupied time"
-            )
+            with st.container(
+                horizontal=True, vertical_alignment="center", gap="small"
+            ):
+                st.subheader(f"🔔 {item.title}", width="content", anchor=False)
+                st.caption(
+                    f"Reminder · {item.reminder_datetime:%H:%M} · "
+                    f"{item.category} · No occupied time",
+                    width="content",
+                )
             if item.description:
                 st.text(item.description)
 
@@ -123,10 +132,8 @@ def _render_conflicts(conflicts: list[EventConflict]) -> None:
         )
         else "schedule"
     )
-    st.warning(
-        f"{len(conflicts)} {label} conflict(s) in this view. "
-        "Events are not moved automatically."
-    )
+    noun = "conflict" if len(conflicts) == 1 else "conflicts"
+    st.warning(f"{len(conflicts)} {label} {noun} · No plans moved.")
     for conflict in conflicts:
         # Plain text prevents user titles from being interpreted as Markdown.
         st.text(
@@ -142,22 +149,42 @@ def _render_gaps(day: date, gaps: list[FreeGap]) -> None:
     if not gaps:
         st.caption("No free time during waking hours.")
         return
-    with st.expander(f"Free time · {len(gaps)} open during waking hours"):
+    noun = "gap" if len(gaps) == 1 else "gaps"
+    with st.expander(f"Free time · {len(gaps)} {noun} during waking hours"):
         for gap in gaps:
             start, end = gap.start_datetime, gap.end_datetime
             left = start.strftime("%H:%M" if start.date() == day else "%a %H:%M")
             right = end.strftime("%H:%M" if end.date() == day else "%a %H:%M")
-            st.markdown(f"**{left} – {right}** · {gap.duration_minutes:g} min")
+            st.markdown(f"**{left} – {right}** · {duration(gap.duration_minutes)}")
 
 
-def _render_day(service: ScheduleService, selected: date) -> None:
-    st.header(selected.strftime("%A, %d %B %Y"))
+def _render_day(service: ScheduleService, selected: date, today: bool = False) -> None:
+    if not today:
+        st.header(selected.strftime("%A, %d %B %Y"))
     agenda = service.get_day_agenda(selected)
     load = agenda.load
     a, b, c = st.columns(3)
     a.metric(f"Day load · {load.label}", f"{load.load_percent:.0f}%")
-    b.metric("Occupied", duration(load.occupied_minutes))
-    c.metric("Free time", duration(load.free_minutes))
+    b.metric("Free time", duration(load.free_minutes))
+    if today:
+        upcoming = service.next_item(
+            agenda, datetime.combine(selected, datetime.now().time())
+        )
+        if upcoming:
+            moment = (
+                upcoming.reminder_datetime
+                if isinstance(upcoming, Reminder)
+                else upcoming.start_datetime
+            )
+            c.metric("Next item", moment.strftime("%H:%M"))
+            c.caption(upcoming.title)
+        else:
+            c.metric("Next item", "None")
+        a.caption(f"{duration(load.occupied_minutes)} occupied")
+        st.divider()
+        st.subheader("Today’s schedule")
+    else:
+        c.metric("Occupied", duration(load.occupied_minutes))
     _render_conflicts(agenda.conflicts)
     _render_gaps(selected, agenda.gaps)
     _render_items(agenda.items, "No plans or reminders for this day.")
@@ -165,10 +192,13 @@ def _render_day(service: ScheduleService, selected: date) -> None:
 
 def render_today(service: ScheduleService) -> None:
     today = local_today()
-    st.subheader("Today")
-    st.button("Tomorrow", on_click=_open_tomorrow, args=(today,))
+    left, right = st.columns([3, 1])
+    left.header("Today")
+    left.caption(today.strftime("%A, %d %B %Y"))
+    right.button("Tomorrow", on_click=_open_tomorrow, args=(today,))
     try:
-        _render_day(service, today)
+        _render_day(service, today, today=True)
+        st.divider()
         render_preparation(*service.prepare_tomorrow(today))
     except (
         EventStorageError,
@@ -210,7 +240,8 @@ def render_calendar(service: ScheduleService) -> None:
             st.caption(
                 f"{daily.load_percent:.0f}% load · {duration(daily.free_minutes)} free"
             )
-            _render_gaps(day, agenda.gaps[day])
+            if items:
+                _render_gaps(day, agenda.gaps[day])
             _render_items(items, "No items")
     except (
         EventStorageError,
