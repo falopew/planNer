@@ -1,6 +1,6 @@
 """SQLAlchemy mappings for implemented tables only."""
 
-from datetime import datetime
+from datetime import datetime, time
 
 from sqlalchemy import CheckConstraint, DateTime, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -8,6 +8,23 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 class Base(DeclarativeBase):
     pass
+
+
+class PreferencesRecord(Base):
+    __tablename__ = "user_preferences"
+    __table_args__ = (CheckConstraint("id = 1", name="single_profile"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    preferred_wake_time: Mapped[time]
+    preferred_sleep_minutes: Mapped[int]
+    morning_preparation_minutes: Mapped[int]
+    default_commute_minutes: Mapped[int]
+    lunch_window_start: Mapped[time]
+    lunch_window_end: Mapped[time]
+    lunch_duration_minutes: Mapped[int]
+    dinner_window_start: Mapped[time]
+    dinner_window_end: Mapped[time]
+    dinner_duration_minutes: Mapped[int]
 
 
 class EventRecord(Base):

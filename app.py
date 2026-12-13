@@ -4,15 +4,18 @@ import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
 
 from src.database.db import check_database_health, initialize_database
+from src.database.preferences_repository import PreferencesRepository
 from src.database.reminder_repository import ReminderRepository
 from src.database.repositories import EventRepository
 from src.services.event_service import EventService
+from src.services.preferences_service import PreferencesService
 from src.services.reminder_service import ReminderService
 from src.services.schedule_service import ScheduleService
 from src.ui.calendar import render_calendar, render_today
 from src.ui.events import render_event_editor
 from src.ui.reminders import render_reminder_editor
 from src.ui.schedule import render_schedule
+from src.ui.settings import render_settings
 
 
 def main() -> None:
@@ -42,8 +45,13 @@ def main() -> None:
         reminders = ReminderService(ReminderRepository(engine))
         schedule = ScheduleService(events, reminders)
         page = st.sidebar.radio(
-            "Navigate", ("Today", "Calendar", "Events / Add Item"), key="page"
+            "Navigate",
+            ("Today", "Calendar", "Events / Add Item", "Settings"),
+            key="page",
         )
+        if page == "Settings":
+            render_settings(PreferencesService(PreferencesRepository(engine)))
+            return
         if page == "Today":
             render_today(schedule)
             return
@@ -58,6 +66,8 @@ def main() -> None:
         else:
             render_reminder_editor(reminders)
         render_schedule(schedule)
+    except SQLAlchemyError:
+        st.error("Could not access your saved plans. Please try again.")
     finally:
         engine.dispose()
 

@@ -1,6 +1,11 @@
 """Small, explicit additive SQLite upgrades; not a general migration framework."""
 
-from sqlalchemy import Engine, inspect
+from dataclasses import asdict
+
+from sqlalchemy import Engine, inspect, select
+
+from src.database.models import PreferencesRecord
+from src.models.preferences import Preferences
 
 
 def upgrade_schema(engine: Engine) -> None:
@@ -20,6 +25,12 @@ def upgrade_schema(engine: Engine) -> None:
                     connection.exec_driver_sql(
                         f"ALTER TABLE {table} ADD COLUMN recurrence_rule TEXT"
                     )
+            if connection.scalar(select(PreferencesRecord.id)) is None:
+                connection.execute(
+                    PreferencesRecord.__table__.insert().values(
+                        id=1, **asdict(Preferences())
+                    )
+                )
             connection.commit()
         except Exception:
             connection.rollback()

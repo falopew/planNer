@@ -200,7 +200,11 @@ def test_upgrade_preserves_existing_event_rows(tmp_path: Path) -> None:
     engine.dispose()
     engine = initialize_database(path)
     try:
-        assert inspect(engine).get_table_names() == ["events", "reminders"]
+        assert inspect(engine).get_table_names() == [
+            "events",
+            "reminders",
+            "user_preferences",
+        ]
         assert EventRepository(engine).get_event(event.id) == event
         ReminderService(ReminderRepository(engine)).create_reminder(reminder_input())
     finally:
