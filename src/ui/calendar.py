@@ -12,6 +12,7 @@ from src.models.reminder import Reminder
 from src.services.event_service import EventStorageError
 from src.services.reminder_service import ReminderStorageError
 from src.services.schedule_service import ScheduleService
+from src.ui.formatting import duration
 
 # Leave space for exclusive day/week ends at the limits of Python's date range.
 MIN_DATE = date.min + timedelta(days=7)
@@ -136,6 +137,11 @@ def _render_gaps(day: date, gaps: list[FreeGap]) -> None:
 def _render_day(service: ScheduleService, selected: date) -> None:
     st.header(selected.strftime("%A, %d %B %Y"))
     agenda = service.get_day_agenda(selected)
+    load = agenda.load
+    a, b, c = st.columns(3)
+    a.metric(f"Day load · {load.label}", f"{load.load_percent:.0f}%")
+    b.metric("Occupied", duration(load.occupied_minutes))
+    c.metric("Free time", duration(load.free_minutes))
     _render_conflicts(agenda.conflicts)
     _render_gaps(selected, agenda.gaps)
     _render_items(agenda.items, "No plans or reminders for this day.")
@@ -174,9 +180,19 @@ def render_calendar(service: ScheduleService) -> None:
         days = agenda.days
         dates = list(days)
         st.header(f"Week: {dates[0]:%d %b %Y} – {dates[-1]:%d %b %Y}")
+        load = agenda.load
+        st.caption(
+            f"Average load {load.average:.0f}% · Busiest: {load.busiest.day:%a} "
+            f"· Lightest: {load.lightest.day:%a}"
+        )
         _render_conflicts(agenda.conflicts)
-        for day, items in days.items():
+        for daily in load.days:
+            day = daily.day
+            items = days[day]
             st.subheader(day.strftime("%A, %d %B"))
+            st.caption(
+                f"{daily.load_percent:.0f}% load · {duration(daily.free_minutes)} free"
+            )
             _render_gaps(day, agenda.gaps[day])
             _render_items(items, "No items")
     except (

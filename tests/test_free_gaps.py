@@ -74,5 +74,9 @@ def test_sunday_planning_tail_and_recurring_event(tmp_path: Path) -> None:
     agenda = service.get_day_agenda(BASE.date())
     assert len(agenda.items) == 1
     assert [g.duration_minutes for g in agenda.gaps] == [840, 60]
+    assert agenda.load.occupied_minutes == 60
+    week = service.get_week_agenda(BASE.date()).load
+    assert week.days[-1] == agenda.load
+    assert week.average == pytest.approx(100 * 2 / (16 * 7))
     assert service.get_week_agenda(BASE.date()).gaps[BASE.date()] == agenda.gaps
     engine.dispose()

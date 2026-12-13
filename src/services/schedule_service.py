@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta
 
 from src.engine.conflicts import detect_conflicts
 from src.engine.free_gaps import find_free_gaps
+from src.engine.load import day_load, summarize_load
 from src.engine.planning_day import awake_window
 from src.engine.recurrence import generate_occurrences
 from src.models.conflict import DayAgenda, WeekAgenda
@@ -107,9 +108,9 @@ class ScheduleService:
         snapshot = self.planning_snapshot(day, 1)
         bounds = get_day_bounds(day)
         items = [item for item in snapshot if _in_range(item, *bounds)]
-        return DayAgenda(
-            items, detect_conflicts(items, *bounds), self.free_gaps(day, snapshot)
-        )
+        gaps = self.free_gaps(day, snapshot)
+        load = day_load(*awake_window(day, self.preferences), gaps)
+        return DayAgenda(items, detect_conflicts(items, *bounds), gaps, load)
 
     def get_week_agenda(self, day: date) -> WeekAgenda:
         bounds = get_week_bounds(day)
@@ -117,7 +118,10 @@ class ScheduleService:
         snapshot = self.planning_snapshot(monday, 7)
         days = self._group_week(monday, snapshot)
         gaps = {d: self.free_gaps(d, snapshot) for d in days}
-        return WeekAgenda(days, detect_conflicts(snapshot, *bounds), gaps)
+        load = summarize_load(
+            [day_load(*awake_window(d, self.preferences), gaps[d]) for d in days]
+        )
+        return WeekAgenda(days, detect_conflicts(snapshot, *bounds), gaps, load)
 
     def get_week_schedule(self, day: date) -> dict[date, list[Event | Reminder]]:
         """Seven Monday–Sunday agendas, including empty days.
