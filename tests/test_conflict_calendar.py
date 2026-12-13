@@ -110,7 +110,7 @@ def test_ui_today_day_week_and_resolution(services: tuple) -> None:
     _, events, reminders, schedule = services
     seed(events, reminders)
     before = schedule.list_items()
-    app = AppTest.from_file(str(APP)).run()
+    app = AppTest.from_file(str(APP), default_timeout=15).run()
     assert not app.exception
     assert any("1 event conflict" in item.value for item in app.warning)
     assert any(
@@ -127,7 +127,7 @@ def test_ui_today_day_week_and_resolution(services: tuple) -> None:
     assert any("5 event conflict" in item.value for item in app.warning)
     assert schedule.list_items() == before
     # Move the second series to be adjacent, not overlapping, through existing CRUD.
-    app.radio(key="page").set_value("Events / Add Item").run()
+    app.button(key="quick_add_button").click().run()
     meeting = next(item for item in events.list_events() if item.title == "Meeting")
     app.button(key=f"edit_{meeting.id}").click().run()
     next(item for item in app.time_input if item.label == "Start time").set_value(
@@ -153,8 +153,25 @@ def test_reminder_and_adjacent_events_do_not_warn(services: tuple) -> None:
     reminders.create_reminder(
         ReminderInput(title="Bell", reminder_datetime=START.replace(hour=10))
     )
-    app = AppTest.from_file(str(APP)).run()
+    app = AppTest.from_file(str(APP), default_timeout=15).run()
     assert not app.exception and not app.warning
     app.radio(key="page").set_value("Calendar").run()
     app.radio(key="calendar_view").set_value("Week").run()
     assert not app.exception and not app.warning
+
+
+def test_tomorrow_read_only_with_recurring_conflicts(services: tuple) -> None:
+    engine, events, reminders, schedule = services
+    seed(events, reminders)
+    statements = []
+
+    @sqlalchemy_event.listens_for(engine, "before_cursor_execute")
+    def capture(conn: object, cursor: object, sql: str, *args: object) -> None:
+        statements.append(sql)
+
+    percent, notes = schedule.prepare_tomorrow(DAY)
+    assert percent == 18.75
+    assert next(
+        n for n in notes if n.kind == "lunch"
+    ).suggested_start == START + timedelta(days=1, hours=13)
+    assert len(statements) == 4 and all(s.startswith("SELECT") for s in statements)

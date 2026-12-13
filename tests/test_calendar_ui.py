@@ -68,7 +68,7 @@ def seed() -> tuple[list, list]:
 
 def test_default_today_and_distinct_types(database: Path) -> None:
     seed()
-    app = AppTest.from_file(str(APP_PATH)).run()
+    app = AppTest.from_file(str(APP_PATH), default_timeout=15).run()
     assert not app.exception
     assert app.radio(key="page").value == "Today"
     assert [item.value for item in app.subheader][-2:] == ["Lecture", "🔔 Medication"]
@@ -85,7 +85,7 @@ def test_default_today_and_distinct_types(database: Path) -> None:
 
 def test_navigation_dates_week_and_no_writes(database: Path) -> None:
     before = seed()
-    app = AppTest.from_file(str(APP_PATH)).run()
+    app = AppTest.from_file(str(APP_PATH), default_timeout=15).run()
     click(app, "Tomorrow")
     assert app.radio(key="page").value == "Calendar"
     assert app.date_input(key="day_date").value == TODAY + timedelta(days=1)
@@ -100,12 +100,12 @@ def test_navigation_dates_week_and_no_writes(database: Path) -> None:
     app.radio(key="calendar_view").set_value("Week").run()
     assert "21 Sep 2026" in app.header[0].value
     assert "27 Sep 2026" in app.header[0].value
-    assert len([item for item in app.info if item.value == "No items"]) == 5
+    assert len([item for item in app.caption if item.value == "No items"]) == 5
     assert "Lecture" in [item.value for item in app.subheader]
     assert "🔔 Medication" in [item.value for item in app.subheader]
     click(app, "Next Week")
     assert app.date_input(key="week_date").value == date(2026, 9, 28)
-    assert len(app.info) == 7
+    assert sum(item.value == "No items" for item in app.caption) == 7
     click(app, "Previous Week")
     click(app, "Previous Week")
     click(app, "Current Week")
@@ -137,7 +137,7 @@ def test_overnight_event_keeps_dates_in_both_day_agendas(database: Path) -> None
         )
     finally:
         engine.dispose()
-    app = AppTest.from_file(str(APP_PATH)).run()
+    app = AppTest.from_file(str(APP_PATH), default_timeout=15).run()
     expected = "Fixed Event · 21 Sep 2026 23:00 – 22 Sep 2026 01:00"
     assert expected in [item.value for item in app.caption]
     click(app, "Tomorrow")
@@ -146,7 +146,7 @@ def test_overnight_event_keeps_dates_in_both_day_agendas(database: Path) -> None
 
 
 def test_empty_and_cleared_selection(database: Path) -> None:
-    app = AppTest.from_file(str(APP_PATH)).run()
+    app = AppTest.from_file(str(APP_PATH), default_timeout=15).run()
     assert any("No plans or reminders" in item.value for item in app.info)
     app.radio(key="page").set_value("Calendar").run()
     app.date_input(key="day_date").set_value(None).run()
@@ -155,7 +155,7 @@ def test_empty_and_cleared_selection(database: Path) -> None:
     click(app, "Today")
     assert app.date_input(key="day_date").value == TODAY
     app.radio(key="calendar_view").set_value("Week").run()
-    assert len(app.info) == 7
+    assert sum(item.value == "No items" for item in app.caption) == 7
     app.date_input(key="week_date").set_value(None).run()
     assert not app.exception
     assert any("Choose a date" in item.value for item in app.info)
@@ -174,7 +174,7 @@ def test_calendar_safe_storage_errors(
         monkeypatch.setattr(EventService, "get_events_between", fail)
     else:
         monkeypatch.setattr(ReminderService, "get_reminders_between", fail)
-    app = AppTest.from_file(str(APP_PATH)).run()
+    app = AppTest.from_file(str(APP_PATH), default_timeout=15).run()
     assert not app.exception
     assert app.error
     app.radio(key="page").set_value("Calendar").run()

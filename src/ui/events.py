@@ -42,22 +42,18 @@ def _event_form(service: EventService, event: Event | None) -> None:
             max_chars=200,
             key=f"{form_key}_title",
         )
-        description = st.text_area(
-            "Description",
-            value=event.description if event else "",
-            key=f"{form_key}_description",
-        )
         day = st.date_input(
             "Date",
             value=event.start_datetime.date() if event else date.today(),
             key=f"{form_key}_date",
         )
-        start = st.time_input(
+        left, right = st.columns(2)
+        start = left.time_input(
             "Start time",
             value=event.start_datetime.time() if event else time(9),
             key=f"{form_key}_start",
         )
-        end = st.time_input(
+        end = right.time_input(
             "End time",
             value=event.end_datetime.time() if event else time(10),
             key=f"{form_key}_end",
@@ -79,11 +75,17 @@ def _event_form(service: EventService, event: Event | None) -> None:
             value=event.location if event else "",
             key=f"{form_key}_location",
         )
-        recurrence = render_recurrence_controls(
-            form_key,
-            event.recurrence_rule if event else None,
-            event.start_datetime if event else None,
-        )
+        with st.expander("Notes & recurrence", expanded=bool(event)):
+            description = st.text_area(
+                "Description",
+                value=event.description if event else "",
+                key=f"{form_key}_description",
+            )
+            recurrence = render_recurrence_controls(
+                form_key,
+                event.recurrence_rule if event else None,
+                event.start_datetime if event else None,
+            )
         if event and event.recurrence_rule:
             st.caption("Editing recurrence changes the entire series.")
         submitted = st.button(

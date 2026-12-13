@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "planlayer"
-version = "0.1.0"
+version = "1.0.0"
 description = "A personal calendar and life-planning application"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "streamlit>=1.40,<2",
+    "streamlit>=1.64,<2",
     "sqlalchemy>=2.0,<3",
     "pandas>=2.2,<4",
     "plotly>=5.24,<7",
