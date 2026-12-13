@@ -13,6 +13,7 @@ from src.services.event_service import EventStorageError
 from src.services.reminder_service import ReminderStorageError
 from src.services.schedule_service import ScheduleService
 from src.ui.formatting import duration
+from src.ui.preparation import render_preparation
 
 # Leave space for exclusive day/week ends at the limits of Python's date range.
 MIN_DATE = date.min + timedelta(days=7)
@@ -153,6 +154,7 @@ def render_today(service: ScheduleService) -> None:
     st.button("Tomorrow", on_click=_open_tomorrow, args=(today,))
     try:
         _render_day(service, today)
+        render_preparation(*service.prepare_tomorrow(today))
     except (
         EventStorageError,
         ReminderStorageError,

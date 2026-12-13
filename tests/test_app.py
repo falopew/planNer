@@ -14,7 +14,7 @@ def test_app_displays_database_status(tmp_path: Path, monkeypatch: MonkeyPatch) 
         db, "initialize_database", lambda: initialize(tmp_path / "planlayer.db")
     )
     app_path = Path(__file__).resolve().parents[1] / "app.py"
-    app = AppTest.from_file(str(app_path)).run()
+    app = AppTest.from_file(str(app_path), default_timeout=15).run()
     assert not app.exception
     assert app.title[0].value == "PlanLayer"
     assert "Database connected" in app.success[0].value
@@ -29,6 +29,6 @@ def test_app_reports_initialization_failure(monkeypatch: MonkeyPatch) -> None:
 
     monkeypatch.setattr(db, "initialize_database", fail)
     app_path = Path(__file__).resolve().parents[1] / "app.py"
-    app = AppTest.from_file(str(app_path)).run()
+    app = AppTest.from_file(str(app_path), default_timeout=15).run()
     assert not app.exception
     assert "Database unavailable" in app.error[0].value

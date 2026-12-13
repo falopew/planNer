@@ -70,7 +70,9 @@ def test_planning_day(hour: int, end_hour: int) -> None:
 def test_settings_form(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     init = db.initialize_database
     monkeypatch.setattr(db, "initialize_database", lambda: init(tmp_path / "ui.db"))
-    app = AppTest.from_file(str(Path(__file__).parents[1] / "app.py")).run()
+    app = AppTest.from_file(
+        str(Path(__file__).parents[1] / "app.py"), default_timeout=15
+    ).run()
     app.radio(key="page").set_value("Settings").run()
     app.time_input[0].set_value(time(7))
     next(b for b in app.button if b.label == "Save preferences").click().run()

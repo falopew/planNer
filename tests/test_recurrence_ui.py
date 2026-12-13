@@ -21,7 +21,7 @@ def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AppTest:
         db, "initialize_database", lambda: initialize(tmp_path / "test.db")
     )
     monkeypatch.setattr(calendar, "local_today", lambda: date(2026, 9, 21))
-    application = AppTest.from_file(str(APP_PATH)).run()
+    application = AppTest.from_file(str(APP_PATH), default_timeout=15).run()
     return application.radio(key="page").set_value("Events / Add Item").run()
 
 

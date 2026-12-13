@@ -7,6 +7,7 @@ from src.engine.conflicts import detect_conflicts
 from src.engine.free_gaps import find_free_gaps
 from src.engine.load import day_load, summarize_load
 from src.engine.planning_day import awake_window
+from src.engine.recommendations import Recommendation, prepare_day
 from src.engine.recurrence import generate_occurrences
 from src.models.conflict import DayAgenda, WeekAgenda
 from src.models.event import Event
@@ -122,6 +123,10 @@ class ScheduleService:
             [day_load(*awake_window(d, self.preferences), gaps[d]) for d in days]
         )
         return WeekAgenda(days, detect_conflicts(snapshot, *bounds), gaps, load)
+
+    def prepare_tomorrow(self, today: date) -> tuple[float, list[Recommendation]]:
+        agenda = self.get_day_agenda(today + timedelta(days=1))
+        return agenda.load.load_percent, prepare_day(agenda, self.preferences)
 
     def get_week_schedule(self, day: date) -> dict[date, list[Event | Reminder]]:
         """Seven Monday–Sunday agendas, including empty days.
